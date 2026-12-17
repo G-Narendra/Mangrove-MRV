@@ -30,7 +30,7 @@ ideas = [
 ]
 
 # -------------------------
-# CURRENT DATE/TIME
+# CURRENT DATE/TIME (UTC)
 # -------------------------
 now = datetime.now()
 today = now.strftime("%Y-%m-%d")
@@ -50,19 +50,17 @@ else:
 # RESET DAILY COUNTER
 # -------------------------
 if state.get("date") != today:
-
-    # Weekday behavior
+    # Weekday: wide random spread (1 to 16 commits)
     if weekday < 5:
         daily_target = random.choices(
-            [0,1,2,3,4,5,6,7,8],
-            weights=[5,8,15,20,20,15,10,5,2]
+            [1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16],
+            weights=[10, 12, 10, 10, 10, 10, 10, 10, 8, 6, 4]
         )[0]
-
-    # Weekend behavior
+    # Weekend: lighter but still varied (1 to 10 commits)
     else:
         daily_target = random.choices(
-            [0,1,2,3,4],
-            weights=[35,30,20,10,5]
+            [1, 2, 3, 4, 6, 8, 10],
+            weights=[20, 20, 15, 15, 12, 10, 8]
         )[0]
 
     state = {
@@ -76,55 +74,54 @@ if state.get("date") != today:
 # -------------------------
 if state["commits_today"] >= state["daily_target"]:
     print("Daily target already reached")
-
-    with open(STATE_FILE, "w") as f:
-        json.dump(state, f, indent=2)
-
     exit()
 
 # -------------------------
-# ACTIVE HOURS LOGIC
+# ACTIVE HOURS & STREAK SAFETY NET
 # -------------------------
+remaining_commits = state["daily_target"] - state["commits_today"]
+remaining_hours = 24 - current_hour
 
-# More human-like active hours
-active_probability = {
-    6: 20,
-    7: 35,
-    8: 55,
-    9: 70,
-    10: 80,
-    11: 85,
-    12: 75,
-    13: 65,
-    14: 70,
-    15: 80,
-    16: 85,
-    17: 90,
-    18: 85,
-    19: 75,
-    20: 65,
-    21: 50,
-    22: 35,
-    23: 20
-}
+must_commit_now = (
+    # Guarantee at least 1 commit for the day once it's 19:00 UTC or later
+    (state["commits_today"] == 0 and current_hour >= 19)
+    # Catch up if running out of hours to hit today's random target
+    or (remaining_commits >= remaining_hours)
+)
 
-chance = active_probability.get(current_hour, 5)
+if not must_commit_now:
+    active_probability = {
+        6: 40,
+        7: 55,
+        8: 75,
+        9: 85,
+        10: 90,
+        11: 95,
+        12: 90,
+        13: 85,
+        14: 90,
+        15: 95,
+        16: 95,
+        17: 95,
+        18: 90,
+        19: 85,
+        20: 80,
+        21: 70,
+        22: 55,
+        23: 40
+    }
 
-roll = random.randint(1, 100)
+    chance = active_probability.get(current_hour, 25)
+    roll = random.randint(1, 100)
 
-if roll > chance:
-    print("Skipping this hour naturally")
-
-    with open(STATE_FILE, "w") as f:
-        json.dump(state, f, indent=2)
-
-    exit()
+    if roll > chance:
+        print("Skipping this hour naturally")
+        exit()
 
 # -------------------------
 # RANDOM HUMAN DELAY
 # -------------------------
 delay_seconds = random.randint(10, 180)
-
 print(f"Human-like delay: {delay_seconds} seconds")
 
 # -------------------------
@@ -148,4 +145,4 @@ state["commits_today"] += 1
 with open(STATE_FILE, "w") as f:
     json.dump(state, f, indent=2)
 
-print("Activity generated successfully")
+print(f"Activity generated ({state['commits_today']}/{state['daily_target']})")
